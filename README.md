@@ -18,6 +18,18 @@ docker compose up --build -d
 
 Open [http://localhost:3000](http://localhost:3000). The first run seeds the database with sample notes. The `notes-data` volume keeps changes across container restarts and rebuilds. Stop the app with `docker compose down`. Adding `--volumes` also deletes the saved notes.
 
+### Pull the published image
+
+The [private GitHub Container Registry package](https://github.com/users/KaiKentt/packages/container/package/suduai) is available to users with package access. Use a GitHub personal access token (classic) with `read:packages` when Docker asks for a password.
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_USERNAME
+docker pull ghcr.io/kaikentt/suduai:latest
+docker run -d --name notevault -p 127.0.0.1:3000:3000 -v notevault-data:/app/backend/data ghcr.io/kaikentt/suduai:latest
+```
+
+Open [http://localhost:3000](http://localhost:3000). To publish a new image, run the [Publish Docker image workflow](https://github.com/KaiKentt/SuDuAi/actions/workflows/publish-image.yml) on `main`. It publishes the `latest` tag and a tag matching the full source commit SHA.
+
 ## Run with Node.js
 
 Install Git and Node.js 22.5 or later. The Docker image uses Node.js 22.
