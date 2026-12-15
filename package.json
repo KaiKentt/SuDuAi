@@ -2,6 +2,7 @@
   "name": "suduai",
   "private": true,
   "type": "module",
+  "workspaces": ["backend"],
   "engines": {
     "node": "22.x"
   }
