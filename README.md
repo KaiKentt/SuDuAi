@@ -4,6 +4,8 @@ NoteVault is a web app for organizing text notes, documents, and code snippets. 
 
 The browser interface uses Vue 3, Tailwind CSS 4, and Lucide. An Express API handles note operations, and Node.js's built-in SQLite module stores the notes. Express serves both the interface and API when running locally or in Docker.
 
+Try the [hosted NoteVault demo](https://suduai.vercel.app/).
+
 ## Run with Docker
 
 Install Docker with the Compose plugin, then run these commands from a terminal.
