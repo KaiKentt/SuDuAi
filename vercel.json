@@ -3,6 +3,11 @@
   "framework": null,
   "installCommand": "npm ci",
   "outputDirectory": "frontend",
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/handler?__notevault_route=health" },
+    { "source": "/api/notes", "destination": "/api/handler?__notevault_route=notes" },
+    { "source": "/api/notes/:id", "destination": "/api/handler?__notevault_route=notes/:id" }
+  ],
   "headers": [
     {
       "source": "/api/:path*",
