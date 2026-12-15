@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NoteVault — Cloud File & Note Management System</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS v4 Browser CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+
+  <!-- Vue.js 3 Global CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tailwind v4 @theme Design Tokens -->
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary: #5E72EB;
+      --color-primary-hover: #4B5ED7;
+      --color-primary-subtle: #EEF1FD;
+      --color-canvas: #F7F8FC;
+      --color-surface: #FFFFFF;
+      --color-surface-muted: #F3F5FA;
+      --color-text-main: #1E2438;
+      --color-text-muted: #5E667E;
+      --color-border-hairline: #E6E9F4;
+      --color-status-success: #10B981;
+      --color-status-warning: #F59E0B;
+      --color-status-error: #E14949;
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [v-cloak] {
+      display: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D8DDF0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B8C0E0;
+    }
+  </style>
+</head>
+<body class="bg-[var(--color-canvas)] text-[var(--color-text-main)] font-sans antialiased selection:bg-[var(--color-primary)] selection:text-white">
+
+  <div id="app" v-cloak class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div
+      v-if="mobileMenuOpen"
+      @click="mobileMenuOpen = false"
+      class="fixed inset-0 bg-[#1E2438]/30 backdrop-blur-xs z-40 lg:hidden transition-opacity"
+    ></div>
+
+    <!-- LEFT SIDEBAR -->
+    <aside
+      :class="[
+        'fixed lg:static inset-y-0 left-0 z-50 w-64 bg-[var(--color-surface)] border-r border-[var(--color-border-hairline)] flex flex-col justify-between p-6 transition-transform duration-200 ease-out',
+        mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      ]"
+    >
+      <div>
+        <!-- Brand Logo -->
+        <div class="flex items-center justify-between mb-10 px-2">
+          <div class="flex items-center gap-3">
+            <div class="relative w-9 h-9 flex items-center justify-center">
+              <span class="w-6 h-6 rounded-full bg-[#A8B4FF] absolute top-0.5 left-0.5"></span>
+              <span class="w-6 h-6 rounded-full bg-[var(--color-primary)] absolute bottom-0.5 right-0.5 shadow-sm"></span>
+            </div>
+            <span class="text-xl font-bold tracking-tight text-[var(--color-text-main)]">NoteVault</span>
+          </div>
+          <button @click="mobileMenuOpen = false" class="lg:hidden p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="space-y-2" aria-label="Workspace Categories">
+          <button
+            v-for="nav in navItems"
+            :key="nav.id"
+            @click="selectCategory(nav.id)"
+            :class="[
+              'w-full flex items-center justify-between px-4 py-3 rounded-full text-sm font-medium transition-all duration-200 cursor-pointer',
+              activeCategory === nav.id
+                ? 'bg-[var(--color-primary)] text-white shadow-[0_6px_16px_-2px_rgba(94,114,235,0.4)]'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-main)]'
+            ]"
+          >
+            <span class="flex items-center gap-3.5">
+              <i :data-lucide="nav.icon" class="w-4 h-4"></i>
+              <span>{{ nav.label }}</span>
+            </span>
+            <span
+              :class="[
+                'text-xs px-2 py-0.5 rounded-full tabular-nums',
+                activeCategory === nav.id ? 'bg-white/20 text-white' : 'bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]'
+              ]"
+            >
+              {{ getCategoryCount(nav.id) }}
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Storage / API Status Card -->
+      <div class="mt-8 pt-6 border-t border-[var(--color-border-hairline)]">
+        <div class="bg-[var(--color-canvas)] rounded-2xl p-4 flex flex-col items-center text-center">
+          <div class="w-16 h-16 rounded-2xl bg-[var(--color-primary-subtle)] flex items-center justify-center mb-3 relative">
+            <i data-lucide="database" class="w-8 h-8 text-[var(--color-primary)]"></i>
+            <span class="w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center absolute -bottom-1 -right-1">
+              <i data-lucide="check" class="w-3.5 h-3.5 text-[var(--color-status-success)]"></i>
+            </span>
+          </div>
+          <p class="text-xs font-semibold text-[var(--color-text-main)]">Express + SQLite</p>
+          <p class="text-[11px] text-[var(--color-text-muted)] mt-1 leading-relaxed">
+            Connected to REST API (/api/notes)
+          </p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT SHELL -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- TOP HEADER BAR -->
+      <header class="bg-[var(--color-surface)]/80 backdrop-blur-md border-b border-[var(--color-border-hairline)] sticky top-0 z-30 px-4 sm:px-8 py-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+
+          <!-- Mobile Menu Button & Search Input -->
+          <div class="flex items-center gap-3 flex-1 max-w-md">
+            <button
+              @click="mobileMenuOpen = true"
+              class="lg:hidden p-2.5 rounded-xl bg-[var(--color-surface-muted)] text-[var(--color-text-main)] hover:bg-[var(--color-border-hairline)]"
+              aria-label="Open menu"
+            >
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-[var(--color-text-muted)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="Search notes by title or content..."
+                class="w-full pl-11 pr-9 py-2.5 bg-[var(--color-surface-muted)] text-sm text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] rounded-full border border-transparent focus:border-[var(--color-primary)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all"
+              />
+              <button
+                v-if="searchQuery"
+                @click="searchQuery = ''"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] p-1"
+                aria-label="Clear search"
+              >
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Actions: Primary Create Pill + User Profile -->
+          <div class="flex items-center gap-4">
+            <button
+              @click="openCreateModal"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:scale-[0.99] text-white text-sm font-semibold shadow-[0_6px_16px_-2px_rgba(94,114,235,0.38)] transition-all duration-200 cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>New Note</span>
+            </button>
+
+            <div class="hidden sm:flex items-center gap-2.5 pl-2">
+              <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-[#5E72EB] to-[#98A6FF] p-0.5">
+                <div class="w-full h-full rounded-full bg-amber-100 flex items-center justify-center text-xs font-bold text-[var(--color-text-main)]">
+                  NV
+                </div>
+              </div>
+              <span class="text-sm font-semibold text-[var(--color-text-main)]">Workspace</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE -->
+      <main class="flex-1 px-4 sm:px-8 py-8">
+        <div class="max-w-7xl mx-auto">
+
+          <!-- Error Banner -->
+          <div
+            v-if="errorMessage"
+            class="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl flex items-center justify-between gap-4 text-sm"
+          >
+            <span>{{ errorMessage }}</span>
+            <button @click="loadNotes" class="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-semibold cursor-pointer">
+              Retry
+            </button>
+          </div>
+
+          <!-- Section Header & View Controls -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <h1 class="text-[28px] font-bold tracking-tight text-[var(--color-text-main)] leading-tight">
+                {{ currentCategoryLabel }}
+              </h1>
+              <p class="text-xs font-medium text-[var(--color-text-muted)] mt-1 tabular-nums">
+                Total: {{ filteredNotes.length }} {{ filteredNotes.length === 1 ? 'Note' : 'Notes' }} • {{ totalStorageSize }}
+              </p>
+            </div>
+
+            <!-- Sort & Grid/List Switcher -->
+            <div class="flex items-center gap-3 self-start sm:self-auto">
+              <button
+                @click="toggleSort"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border-hairline)] text-xs font-semibold text-[var(--color-text-main)] hover:border-[var(--color-primary)]/40 transition-colors cursor-pointer"
+              >
+                <span>{{ sortBy === 'updated' ? 'Recent' : 'Name' }}</span>
+                <i :data-lucide="sortOrder === 'asc' ? 'arrow-up' : 'arrow-down'" class="w-3.5 h-3.5 text-[var(--color-text-muted)]"></i>
+              </button>
+
+              <div class="inline-flex items-center bg-[var(--color-surface)] p-1 rounded-xl border border-[var(--color-border-hairline)]">
+                <button
+                  @click="viewMode = 'list'"
+                  :class="[
+                    'p-1.5 rounded-lg transition-colors cursor-pointer',
+                    viewMode === 'list' ? 'bg-[var(--color-primary)] text-white shadow-xs' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]'
+                  ]"
+                  aria-label="List view"
+                  title="List View"
+                >
+                  <i data-lucide="list" class="w-4 h-4"></i>
+                </button>
+                <button
+                  @click="viewMode = 'grid'"
+                  :class="[
+                    'p-1.5 rounded-lg transition-colors cursor-pointer',
+                    viewMode === 'grid' ? 'bg-[var(--color-primary)] text-white shadow-xs' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]'
+                  ]"
+                  aria-label="Grid view"
+                  title="Grid View"
+                >
+                  <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- LOADING STATE -->
+          <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div v-for="n in 4" :key="n" class="bg-[var(--color-surface)] rounded-2xl p-5 border border-[var(--color-border-hairline)] animate-pulse h-44">
+              <div class="w-10 h-10 rounded-[10px] bg-[var(--color-surface-muted)] mb-4"></div>
+              <div class="h-4 bg-[var(--color-surface-muted)] rounded w-3/4 mb-2"></div>
+              <div class="h-3 bg-[var(--color-surface-muted)] rounded w-full mb-1"></div>
+              <div class="h-3 bg-[var(--color-surface-muted)] rounded w-1/2"></div>
+            </div>
+          </div>
+
+          <!-- EMPTY STATE -->
+          <div
+            v-else-if="filteredNotes.length === 0"
+            class="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border-hairline)] p-12 text-center max-w-lg mx-auto my-8 shadow-[0_4px_20px_-2px_rgba(30,36,56,0.04)]"
+          >
+            <div class="w-14 h-14 rounded-2xl bg-[var(--color-primary-subtle)] text-[var(--color-primary)] flex items-center justify-center mx-auto mb-4">
+              <i data-lucide="file-text" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-lg font-bold text-[var(--color-text-main)]">No notes found</h2>
+            <p class="text-sm text-[var(--color-text-muted)] mt-1 mb-6">
+              {{ searchQuery ? 'No notes match your search query. Try a different keyword.' : 'Create your first text-based note to get started.' }}
+            </p>
+            <button
+              @click="openCreateModal"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Create First Note</span>
+            </button>
+          </div>
+
+          <!-- GRID VIEW -->
+          <div
+            v-else-if="viewMode === 'grid'"
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+          >
+            <article
+              v-for="note in filteredNotes"
+              :key="note.id"
+              @click="openPreviewModal(note)"
+              class="group bg-[var(--color-surface)] rounded-2xl p-5 border border-[var(--color-border-hairline)] hover:border-[var(--color-primary)]/40 shadow-[0_4px_20px_-2px_rgba(30,36,56,0.04)] hover:shadow-[0_12px_28px_-4px_rgba(94,114,235,0.12)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[184px] cursor-pointer relative"
+            >
+              <!-- Card Top Row: File Badge + Size + Actions -->
+              <div class="flex items-start justify-between gap-2 mb-4">
+                <div
+                  :class="getBadgeStyle(note.category).bg"
+                  class="w-11 h-11 rounded-[10px] flex items-center justify-center font-mono text-xs font-bold tracking-tight shrink-0"
+                >
+                  <span :class="getBadgeStyle(note.category).text">{{ getBadgeStyle(note.category).ext }}</span>
+                </div>
+
+                <div class="flex items-center gap-1.5" @click.stop>
+                  <span class="text-xs font-semibold text-[var(--color-text-main)] tabular-nums">
+                    {{ formatByteSize(note.content) }}
+                  </span>
+
+                  <div class="flex items-center ml-1">
+                    <button
+                      @click="openEditModal(note)"
+                      class="p-1.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary-subtle)] transition-colors cursor-pointer"
+                      title="Edit Note"
+                      aria-label="Edit note"
+                    >
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button
+                      @click="confirmDelete(note)"
+                      class="p-1.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-status-error)] hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Delete Note"
+                      aria-label="Delete note"
+                    >
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Body -->
+              <div class="mb-3">
+                <h3 class="text-[15px] font-semibold text-[var(--color-text-main)] group-hover:text-[var(--color-primary)] transition-colors line-clamp-1">
+                  {{ note.title }}
+                </h3>
+                <p class="text-xs text-[var(--color-text-muted)] mt-1 line-clamp-2 leading-relaxed">
+                  {{ note.content }}
+                </p>
+              </div>
+
+              <!-- Card Footer -->
+              <div class="pt-2 flex items-center justify-between text-[11px] font-medium text-[var(--color-text-muted)] tabular-nums">
+                <span>{{ formatDate(note.updatedAt) }}</span>
+                <span class="opacity-0 group-hover:opacity-100 text-[var(--color-primary)] font-semibold transition-opacity">
+                  Open →
+                </span>
+              </div>
+            </article>
+          </div>
+
+          <!-- LIST VIEW -->
+          <div
+            v-else
+            class="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border-hairline)] overflow-hidden shadow-[0_4px_20px_-2px_rgba(30,36,56,0.04)]"
+          >
+            <div class="divide-y divide-[var(--color-border-hairline)]">
+              <div
+                v-for="note in filteredNotes"
+                :key="note.id"
+                @click="openPreviewModal(note)"
+                class="flex items-center justify-between gap-4 px-6 py-4 hover:bg-[var(--color-canvas)] transition-colors cursor-pointer group"
+              >
+                <div class="flex items-center gap-4 min-w-0 flex-1">
+                  <div
+                    :class="getBadgeStyle(note.category).bg"
+                    class="w-10 h-10 rounded-[10px] flex items-center justify-center font-mono text-xs font-bold shrink-0"
+                  >
+                    <span :class="getBadgeStyle(note.category).text">{{ getBadgeStyle(note.category).ext }}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-sm font-semibold text-[var(--color-text-main)] group-hover:text-[var(--color-primary)] truncate">
+                      {{ note.title }}
+                    </h3>
+                    <p class="text-xs text-[var(--color-text-muted)] truncate mt-0.5">
+                      {{ note.content }}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="hidden md:flex items-center gap-8 text-xs text-[var(--color-text-muted)] tabular-nums shrink-0">
+                  <span class="font-semibold text-[var(--color-text-main)] w-16 text-right">{{ formatByteSize(note.content) }}</span>
+                  <span class="w-32 text-right">{{ formatDate(note.updatedAt) }}</span>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0" @click.stop>
+                  <button
+                    @click="openEditModal(note)"
+                    class="p-2 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary-subtle)] transition-colors cursor-pointer"
+                    title="Edit Note"
+                  >
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button
+                    @click="confirmDelete(note)"
+                    class="p-2 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-status-error)] hover:bg-red-50 transition-colors cursor-pointer"
+                    title="Delete Note"
+                  >
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+
+    <!-- FLOATING STATUS WIDGET -->
+    <div
+      v-if="toast.visible"
+      class="fixed bottom-6 right-6 z-40 w-80 bg-[var(--color-surface)] rounded-2xl p-4 border border-[var(--color-border-hairline)] shadow-[0_16px_36px_-6px_rgba(30,36,56,0.14)] transition-all duration-200"
+    >
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-[var(--color-text-main)]">Activity Status</span>
+        <button @click="toast.visible = false" class="text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-3">
+        <div
+          :class="toast.variant === 'error' ? 'bg-red-50 text-[var(--color-status-error)]' : 'bg-[var(--color-primary-subtle)] text-[var(--color-primary)]'"
+          class="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0"
+        >
+          <i :data-lucide="toast.variant === 'error' ? 'alert-circle' : 'check-circle-2'" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-semibold text-[var(--color-text-main)] truncate">{{ toast.title }}</p>
+          <p class="text-[11px] text-[var(--color-text-muted)] mt-0.5">{{ toast.subtitle }}</p>
+          <div class="w-full h-1 bg-[var(--color-surface-muted)] rounded-full mt-2 overflow-hidden">
+            <div
+              :class="toast.variant === 'error' ? 'bg-[var(--color-status-error)]' : 'bg-[var(--color-primary)]'"
+              class="h-full rounded-full w-full"
+            ></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREATE / EDIT NOTE MODAL -->
+    <div
+      v-if="formModal.open"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E2438]/40 backdrop-blur-xs"
+      @click.self="closeFormModal"
+    >
+      <div class="bg-[var(--color-surface)] rounded-3xl w-full max-w-lg p-6 sm:p-7 border border-[var(--color-border-hairline)] shadow-2xl">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[var(--color-primary-subtle)] text-[var(--color-primary)] flex items-center justify-center">
+              <i :data-lucide="formModal.isEdit ? 'file-edit' : 'file-plus'" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-[var(--color-text-main)]">
+                {{ formModal.isEdit ? 'Update Note' : 'Create New Note' }}
+              </h2>
+              <p class="text-xs text-[var(--color-text-muted)]">
+                {{ formModal.isEdit ? 'Modify title or text content below' : 'Add a new text-based file to your workspace' }}
+              </p>
+            </div>
+          </div>
+          <button @click="closeFormModal" class="p-2 rounded-xl text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form @submit.prevent="saveNote" class="space-y-4">
+          <div>
+            <label for="note-title" class="block text-xs font-semibold text-[var(--color-text-main)] mb-1.5">
+              Note Title <span class="text-[var(--color-status-error)]">*</span>
+            </label>
+            <input
+              id="note-title"
+              v-model.trim="formModal.data.title"
+              type="text"
+              required
+              placeholder="e.g., API Endpoints Documentation.md"
+              class="w-full px-4 py-2.5 rounded-xl bg-[var(--color-canvas)] border border-[var(--color-border-hairline)] text-sm text-[var(--color-text-main)] focus:bg-white focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-[var(--color-text-main)] mb-1.5">
+              Folder / File Type
+            </label>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button
+                v-for="cat in selectableCategories"
+                :key="cat.id"
+                type="button"
+                @click="formModal.data.category = cat.id"
+                :class="[
+                  'px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer',
+                  formModal.data.category === cat.id
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-subtle)] text-[var(--color-primary)]'
+                    : 'border-[var(--color-border-hairline)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-[var(--color-primary)]/30'
+                ]"
+              >
+                <span>{{ cat.ext }}</span>
+                <span>•</span>
+                <span>{{ cat.label }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="note-content" class="block text-xs font-semibold text-[var(--color-text-main)]">
+                Content <span class="text-[var(--color-status-error)]">*</span>
+              </label>
+              <span class="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                {{ formModal.data.content.length }} chars
+              </span>
+            </div>
+            <textarea
+              id="note-content"
+              v-model="formModal.data.content"
+              rows="6"
+              required
+              placeholder="Write your note content here..."
+              class="w-full px-4 py-3 rounded-xl bg-[var(--color-canvas)] border border-[var(--color-border-hairline)] text-sm text-[var(--color-text-main)] leading-relaxed focus:bg-white focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all resize-y"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-[var(--color-border-hairline)]">
+            <button
+              type="button"
+              @click="closeFormModal"
+              class="px-5 py-2.5 rounded-full text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              :disabled="isSubmitting"
+              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold shadow-[0_6px_16px_-2px_rgba(94,114,235,0.35)] transition-all cursor-pointer"
+            >
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>{{ isSubmitting ? 'Saving...' : (formModal.isEdit ? 'Save Changes' : 'Create Note') }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- PREVIEW NOTE MODAL -->
+    <div
+      v-if="previewModal.open && previewModal.note"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E2438]/40 backdrop-blur-xs"
+      @click.self="previewModal.open = false"
+    >
+      <div class="bg-[var(--color-surface)] rounded-3xl w-full max-w-xl p-6 sm:p-8 border border-[var(--color-border-hairline)] shadow-2xl">
+        <div class="flex items-start justify-between gap-4 mb-5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div
+              :class="getBadgeStyle(previewModal.note.category).bg"
+              class="w-11 h-11 rounded-[10px] flex items-center justify-center font-mono text-xs font-bold shrink-0"
+            >
+              <span :class="getBadgeStyle(previewModal.note.category).text">{{ getBadgeStyle(previewModal.note.category).ext }}</span>
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-lg font-bold text-[var(--color-text-main)] truncate">{{ previewModal.note.title }}</h2>
+              <p class="text-xs text-[var(--color-text-muted)] tabular-nums mt-0.5">
+                Updated {{ formatDate(previewModal.note.updatedAt) }} • {{ formatByteSize(previewModal.note.content) }}
+              </p>
+            </div>
+          </div>
+          <button @click="previewModal.open = false" class="p-2 rounded-xl text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="bg-[var(--color-canvas)] rounded-2xl p-5 border border-[var(--color-border-hairline)] max-h-80 overflow-y-auto">
+          <p class="text-sm text-[var(--color-text-main)] whitespace-pre-wrap leading-relaxed">{{ previewModal.note.content }}</p>
+        </div>
+
+        <div class="flex items-center justify-between pt-5 mt-5 border-t border-[var(--color-border-hairline)]">
+          <button
+            @click="previewModal.open = false; confirmDelete(previewModal.note)"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-[var(--color-status-error)] hover:bg-red-50 transition-colors cursor-pointer"
+          >
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Delete</span>
+          </button>
+          <div class="flex items-center gap-2.5">
+            <button
+              @click="previewModal.open = false"
+              class="px-4 py-2 rounded-full text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+            >
+              Close
+            </button>
+            <button
+              @click="previewModal.open = false; openEditModal(previewModal.note)"
+              class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold shadow-sm cursor-pointer"
+            >
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>Edit Note</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DELETE CONFIRMATION DIALOG -->
+    <div
+      v-if="deleteModal.open && deleteModal.note"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E2438]/40 backdrop-blur-xs"
+      @click.self="deleteModal.open = false"
+    >
+      <div class="bg-[var(--color-surface)] rounded-3xl w-full max-w-sm p-6 border border-[var(--color-border-hairline)] shadow-2xl text-center">
+        <div class="w-12 h-12 rounded-2xl bg-red-50 text-[var(--color-status-error)] flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-lg font-bold text-[var(--color-text-main)]">Delete this note?</h2>
+        <p class="text-xs text-[var(--color-text-muted)] mt-2 leading-relaxed">
+          Are you sure you want to delete <span class="font-semibold text-[var(--color-text-main)]">"{{ deleteModal.note.title }}"</span>? This action cannot be undone.
+        </p>
+
+        <div class="flex items-center justify-center gap-3 mt-6">
+          <button
+            @click="deleteModal.open = false"
+            class="flex-1 px-4 py-2.5 rounded-full bg-[var(--color-surface-muted)] hover:bg-[var(--color-border-hairline)] text-xs font-semibold text-[var(--color-text-main)] transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            @click="executeDelete"
+            class="flex-1 px-4 py-2.5 rounded-full bg-[var(--color-status-error)] hover:bg-red-600 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+          >
+            Yes, Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
